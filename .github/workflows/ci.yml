@@ -23,3 +23,25 @@ jobs:
       - run: pytest -q
 
       - run: mkdocs build --strict
+
+  build-and-smoke:
+    needs: quality
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Créer l'environnement
+        run: docker compose up -d --build app
+
+      - name: Vérifier que l'API répond
+        run: |
+          for i in $(seq 1 15); do
+            curl -fsS localhost:8000/health && exit 0
+            sleep 2
+          done
+          exit 1
+
+      - name: Détruire l'environnement
+        if: always()
+        run: docker compose down -v
