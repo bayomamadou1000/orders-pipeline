@@ -1,29 +1,30 @@
-"""Tests unitaires des règles métier (app/transform.py)."""
-from app.transform import clean_order
+"""Test d'intégration : une commande envoyée à l'API peut être relue."""
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+client = TestClient(app)
 
 
-def test_cas_nominal():
+def test_flux_complet_post_puis_get():
     commande = {
-        "order_id": "A1",
-        "customer_id": "C1",
-        "currency": "EUR",
-        "items": [{"sku": "S", "qty": 2, "unit_price": 5.0}],
+        "order_id": "ORD-1",
+        "customer_id": "C-1",
+        "items": [
+            {"sku": "S", "qty": 2, "unit_price": 10.0}
+        ],
     }
 
-    assert clean_order(commande).total == 10.0
+    # Envoyer la commande à l'API
+    reponse = client.post("/orders", json=commande)
 
+    assert reponse.status_code == 201
 
-# TP2-A : écrivez deux tests sur le même modèle.
-#
-#   test_devise_inconnue_rejetee   devise "GBP"
-#   test_quantite_nulle_rejetee    "qty": 0
-#
-# Pour vérifier qu'une commande est rejetée, ajoutez en haut du fichier :
-#
-#   import pytest
-#   from app.transform import InvalidOrder
-#
-# puis écrivez :
-#
-#   with pytest.raises(InvalidOrder):
-#       clean_order(commande)
+    # Relire la commande
+    reponse_get = client.get("/orders/ORD-1")
+
+    assert reponse_get.status_code == 200
+
+    # Vérifier le total
+    assert reponse_get.json()["total"] == 20.0
